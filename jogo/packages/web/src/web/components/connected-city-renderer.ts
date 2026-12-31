@@ -1,5 +1,6 @@
 import { CITY_WIDTH, SUBWAY_LEVEL, CITY_BUILDINGS, CITY_PLACES, STATIONS, CITY_PROPS, SUBWAY_PROPS, PROP_ART, TRAFFIC_LANES, industryBlend, type Point, type CityProp } from '@/game/connected-city';
-import { HERO_FRAME, HERO_CLIPS, clipFrame, heroSheet, type HeroClip } from '@/game/hero';
+import { HERO_CLIPS, clipFrame, heroSheet, heroPose, drawHeroPosed, kickDust, drawDust, type HeroClip } from '@/game/hero';
+const dustClock={t:0};
 import { systemUnlocked, UNLOCK_LEVEL } from '@/game/progression';
 import { droneLevel } from '@/game/drone-system';
 import type { GameState } from '@/game/save';
@@ -24,6 +25,13 @@ const SKY_MOVERS:{s:TrafficSprite;depth:number;alt:number;scale:number;v:number;
  {s:'drone',depth:.45,alt:.3,scale:.36,v:30,x0:1300,a:.95,bob:5},
  {s:'drone',depth:.5,alt:.38,scale:.32,v:-26,x0:600,a:.9,bob:4},
 ];
+
+/* Per-frame allocations hoisted out of the render loop: label widths and the sky gradient never change for a given input. */
+const TEXT_W=new Map<string,number>();
+function textWidth(ctx:CanvasRenderingContext2D,text:string,big:boolean){const k=(big?'B':'s')+text;let v=TEXT_W.get(k);if(v===undefined){v=ctx.measureText(text).width;if(TEXT_W.size<600)TEXT_W.set(k,v);}return v;}
+const SIGN_SMALL="8px 'Silkscreen',monospace",SIGN_BIG="10px 'Silkscreen',monospace";let signFont='';
+let SKY:{ctx:CanvasRenderingContext2D;h:number;g:CanvasGradient}|null=null;
+function skyGradient(ctx:CanvasRenderingContext2D,h:number){if(SKY&&SKY.ctx===ctx&&SKY.h===h)return SKY.g;const g=ctx.createLinearGradient(0,0,0,Math.max(h,1));g.addColorStop(0,'#050b1d');g.addColorStop(.5,'#0a1a36');g.addColorStop(1,'#061224');SKY={ctx,h,g};return g;}
 
 export function renderConnectedCity(ctx:CanvasRenderingContext2D,v:CityView,art:CityArt){
  const {w,h,cameraX:cx,cameraY:cy,avatar:p,time:t,still}=v;
@@ -53,17 +61,17 @@ export function renderConnectedCity(ctx:CanvasRenderingContext2D,v:CityView,art:
  };
  const sign=(text:string,x:number,z:number,elev=0,color='#97e7ee',big=false)=>{
   const pt=project(x,z,elev);if(pt.x< -200||pt.x>w+200)return;
-  ctx.font=`${big?10:8}px 'Silkscreen',monospace`;ctx.textAlign='center';ctx.textBaseline='alphabetic';
-  const width=ctx.measureText(text).width+(big?22:14),hh=big?24:19;
+  const font=big?SIGN_BIG:SIGN_SMALL;if(signFont!==font){ctx.font=font;signFont=font;}ctx.textAlign='center';ctx.textBaseline='alphabetic';
+  const width=textWidth(ctx,text,big)+(big?22:14),hh=big?24:19;
   ctx.fillStyle='#04111ef0';ctx.fillRect(pt.x-width/2,pt.y-hh+4,width,hh);
   ctx.fillStyle=color;ctx.fillRect(pt.x-width/2,pt.y-hh+4,width,2);ctx.globalAlpha=.55;ctx.strokeStyle=color;ctx.lineWidth=1;ctx.strokeRect(pt.x-width/2+.5,pt.y-hh+4.5,width-1,hh-1);ctx.globalAlpha=1;
   ctx.fillStyle=color;ctx.fillText(text,pt.x,pt.y-(big?3:1));
  };
- ctx.clearRect(0,0,w,h);
+ ctx.clearRect(0,0,w,h);signFont='';
 
  /* ---------------- 1. Sky: AI skyline plates (central ↔ industrial) + original air traffic ---------------- */
  const horizon=project(0,SURFACE_BACK).y;
- const sky=ctx.createLinearGradient(0,0,0,Math.max(h,1));sky.addColorStop(0,'#050b1d');sky.addColorStop(.5,'#0a1a36');sky.addColorStop(1,'#061224');
+ const sky=skyGradient(ctx,h);
  ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
  if(horizon>-40){
   const H=Math.min(1100,Math.max(440,horizon+80)),W=H*1280/725,top=horizon+80-H,par=.22;
@@ -192,7 +200,7 @@ export function renderConnectedCity(ctx:CanvasRenderingContext2D,v:CityView,art:
    const ghost=walking&&b.front&&p.z<b.faceZ&&Math.abs(p.x-b.x)<170;
    sprite(b.art,b.x,b.faceZ,b.w,b.h,0,ghost?.32:unlocked?1:.62);
    sign(unlocked?b.label:`${b.label} · NV ${UNLOCK_LEVEL[b.id]}`,b.x,b.faceZ,-b.h-8,active?'#ffe1a0':unlocked?'#86e3f0':'#7d97a6',true);
-   if(active){const d=project(b.x,b.doorZ);ctx.font="8px 'Silkscreen',monospace";ctx.textAlign='center';ctx.fillStyle='#ffe7a8';ctx.fillText(unlocked?'▼ ENTRADA':'▼ BLOQUEADO',d.x,d.y-10);}
+   if(active){const d=project(b.x,b.doorZ);ctx.font=SIGN_SMALL;signFont=SIGN_SMALL;ctx.textAlign='center';ctx.fillStyle='#ffe7a8';ctx.fillText(unlocked?'▼ ENTRADA':'▼ BLOQUEADO',d.x,d.y-10);}
   }});
  }
  for(const place of CITY_PLACES){if(!visible(place.x,180))continue;actors.push({z:place.z,draw:()=>{sprite(place.art,place.x,place.z,80,90);sign(place.name,place.x,place.z,-104,v.near===`place:${place.id}`?'#ffde87':'#94d2d9');}});}
@@ -220,10 +228,14 @@ export function renderConnectedCity(ctx:CanvasRenderingContext2D,v:CityView,art:
   atlas('train',pt.x,pt.y-6+bob,390,false,1);};
  if(v.trainX===null){for(const s of STATIONS)if(visible(s.trainX,300))actors.push({z:184,draw:()=>drawTrain(s.trainX,false)});}
  const drawPlayer=()=>{
-  const pt=project(p.x,p.z,p.elevation);ctx.globalAlpha=.5;ctx.fillStyle='#020a10';ctx.beginPath();ctx.ellipse(pt.x,pt.y-1,18,5,0,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;
+  const pt=project(p.x,p.z,p.elevation);
+  const pose=still?heroPose('idle',0):heroPose(p.clip,t,p);const dtd=Math.max(0,Math.min(.05,t-dustClock.t));dustClock.t=t;
+  if(pose.footfall&&p.height<=0&&v.mode!=='ride')kickDust(p,pt.x,pt.y,p.face,p.clip==='run');
+  drawDust(ctx,p,dtd);
+  const air=Math.max(0,Math.min(1,p.height/160));ctx.globalAlpha=.5*(1-air*.5);ctx.fillStyle='#020a10';ctx.beginPath();ctx.ellipse(pt.x,pt.y-1,18*pose.shadow*(1-air*.4),5*pose.shadow,0,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;
   if(v.mode==='ride')return;
   const sheet=heroSheet(v.hero),def=HERO_CLIPS[p.clip],size=HERO_SIZE*def.scale;
-  if(art.ready(sheet)){ctx.save();ctx.translate(pt.x,pt.y-p.height);ctx.scale(p.face,1);ctx.drawImage(art.get(sheet),clipFrame(p.clip,p.clipTime)*HERO_FRAME,0,HERO_FRAME,HERO_FRAME,-size/2,-size,size,size);ctx.restore();}
+  if(art.ready(sheet)){ctx.save();ctx.translate(pt.x,pt.y-p.height);ctx.scale(p.face,1);drawHeroPosed(ctx,art.get(sheet),clipFrame(p.clip,p.clipTime),size,pose);ctx.restore();}
   else art.get(sheet);
   ctx.fillStyle='#b1ffff';ctx.fillRect(pt.x-6,pt.y+7,12,2);
   if(droneLevel(v.game,v.hero)>0)sprite(`/drones/${v.hero}_drone.png?v=3`,p.x+40,p.z,40,40,p.elevation-p.height-92+(still?0:Math.sin(t*3)*4));
@@ -233,6 +245,9 @@ export function renderConnectedCity(ctx:CanvasRenderingContext2D,v:CityView,art:
  if(v.trainX!==null)drawTrain(v.trainX,true);
  if(p.elevation>=100)drawPlayer();
 
+ const floor0=(y:number)=>Math.min(h,y);
+ // Clima em ciclo: garoa → tempestade → neblina (determinístico pelo relógio da cena).
+ const storm=still?0:Math.max(0,Math.sin(t*Math.PI*2/150)),fog=still?0:Math.max(0,Math.sin(t*Math.PI*2/150+Math.PI*1.15)),wet=Math.min(1,.35+storm);
  /* ---------------- 6. Light: additive pools, halos, headlights, station lamps ---------------- */
  ctx.save();ctx.globalCompositeOperation='lighter';
  if(surfaceFrontY>0&&horizon<h){
@@ -244,7 +259,13 @@ export function renderConnectedCity(ctx:CanvasRenderingContext2D,v:CityView,art:
   for(const b of CITY_BUILDINGS){if(!visible(b.x,200))continue;const d=project(b.x,b.doorZ);glowAt(v.near===`building:${b.id}`?'amber':'cyan',d.x,d.y,90,30,.42);}
   for(const s of STATIONS){if(!visible(s.entryX,200))continue;const e=project(s.entryX,s.entryZ);glowAt('amber',e.x,e.y,110,40,.5*pulse(2,s.entryX));}
   for(const car of v.traffic){if(!visible(car.x,200))continue;const lane=TRAFFIC_LANES[car.lane],pt=project(car.x,lane.z);
-   glowAt('cyan',pt.x,pt.y,car.w*.55,12,.5);glowAt('white',pt.x+lane.dir*(car.w*.5+50),pt.y-4,70,16,.35);glowAt('magenta',pt.x-lane.dir*car.w*.5,pt.y-14,16,10,.6);}
+   glowAt('cyan',pt.x,pt.y,car.w*.55,12,.5);glowAt('white',pt.x+lane.dir*(car.w*.5+50),pt.y-4,70,16,.35);glowAt('magenta',pt.x-lane.dir*car.w*.5,pt.y-14,16,10,.6);
+   glowAt('white',pt.x+lane.dir*(car.w*.5+30),pt.y+14,40,30,.12+.22*wet);}
+  // asfalto molhado: reflexos verticais das luzes e neon piscando nas fachadas
+  for(const prop of CITY_PROPS){if(prop.kind!=='lamp'||!visible(prop.x,80))continue;const base=project(prop.x,prop.z);glowAt('cyan',base.x,base.y+30,16,44,.12+.3*wet);}
+  for(const b of CITY_BUILDINGS){if(!visible(b.x,200))continue;const d=project(b.x,b.doorZ),seed=b.x*.013;
+   const flick=still?1:(Math.sin(t*23+seed*7)>.93-.05*Math.sin(seed)?.25:1)*(.75+.25*Math.sin(t*1.3+seed));
+   glowAt(Math.sin(seed*3)>0?'magenta':'cyan',d.x,d.y-92,70,34,.3*flick);glowAt('magenta',d.x,d.y+22,60,26,.1+.22*wet);}
  }
  if(wallBase+260>0&&slabTop<h){
   const wx=project(0,WALL_BASE_Z,SUBWAY_LEVEL).x,first=Math.floor((-wx)/WALL_TILE)-1;
@@ -258,7 +279,12 @@ export function renderConnectedCity(ctx:CanvasRenderingContext2D,v:CityView,art:
  /* ---------------- 7. Atmosphere: drizzle on the street, dust under it (off with reduced motion) ---------------- */
  if(!still){
   if(horizon<h&&surfaceFrontY>0){ctx.strokeStyle='#9be8ff2e';ctx.lineWidth=1;ctx.beginPath();
-   for(let i=0;i<70;i++){const sx=((i*97.3-cx*.9+t*40)%(w+40)+w+40)%(w+40)-20,sy=((i*53.7+t*520)%(Math.min(h,surfaceFrontY)+60))-30;ctx.moveTo(sx,sy);ctx.lineTo(sx-3,sy+11);}ctx.stroke();}
+   const drops=Math.round(70+storm*150),slant=3+storm*6,len=11+storm*9,fall=520+storm*380,floor=Math.min(h,surfaceFrontY);
+   for(let i=0;i<drops;i++){const sx=((i*97.3-cx*.9+t*40)%(w+40)+w+40)%(w+40)-20,sy=((i*53.7+t*fall)%(floor+60))-30;ctx.moveTo(sx,sy);ctx.lineTo(sx-slant,sy+len);}ctx.stroke();
+   if(storm>.2){ctx.fillStyle=`rgba(190,240,255,${.35*storm})`;for(let i=0;i<Math.round(40*storm);i++){const ph=(t*2.1+i*.37)%1,sx=((i*131.9-cx)%w+w)%w,sy=horizon+((i*89.1)%Math.max(30,floor-horizon));if(ph<.35){const r=1+ph*10;ctx.fillRect(sx-r,sy,r*2,1);}}}
+   if(storm>.65){const k=Math.floor(t*.9),r=Math.abs(Math.sin(k*91.7)*43758.5)%1,local=t*.9-k;if(r>.78&&local<.22){ctx.fillStyle=`rgba(220,236,255,${(.22-local)*(local<.06?2.6:1.4)})`;ctx.fillRect(0,0,w,floor);}}}
+  if(fog>.05&&surfaceFrontY>0){for(let i=0;i<3;i++){const y=horizon+(floor0(surfaceFrontY)-horizon)*(.25+i*.28),off=((t*(8+i*5)-cx*.3*(i+1))%(w*2)+w*2)%(w*2)-w;
+   const g=ctx.createLinearGradient(0,y-50,0,y+50);g.addColorStop(0,'#a9d8e800');g.addColorStop(.5,`rgba(169,216,232,${.13*fog})`);g.addColorStop(1,'#a9d8e800');ctx.fillStyle=g;ctx.fillRect(off,y-50,w*2,100);ctx.fillRect(off-w*2,y-50,w*2,100);}}
   if(wallBase>0&&slabTop<h){for(let i=0;i<26;i++){const sx=((i*151.7-cx+t*12)%(w+20)+w+20)%(w+20),sy=wallTop+((i*71.3+Math.sin(t+i)*20)%(Math.max(40,wallBase-wallTop)));ctx.fillStyle=`rgba(255,214,140,${.25+.2*Math.sin(t*2+i)})`;ctx.fillRect(sx,sy,2,2);}}
  }
  const vignette=ctx.createLinearGradient(0,h-150,0,h);vignette.addColorStop(0,'#03111a00');vignette.addColorStop(1,'#03111ae0');ctx.fillStyle=vignette;ctx.fillRect(0,h-150,w,150);

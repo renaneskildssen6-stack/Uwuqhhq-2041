@@ -227,3 +227,4 @@
 @media (prefers-reduced-motion: reduce) { .mc-screen-loading > span { animation: none; border-color: #ffb43a; } }
 
 .mc-screen-loading { position: absolute; }
+.mc-title-links .mc-title-cosmetics{background:none;border:0;color:#91e9eb;text-align:left;padding:0;font:inherit;cursor:pointer}.mc-title-links .mc-title-cosmetics:hover,.mc-title-links .mc-title-cosmetics:focus-visible{color:#fff}

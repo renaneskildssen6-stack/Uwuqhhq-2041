@@ -1,0 +1,23 @@
+.cos-art,.cos-pilot{position:relative;display:inline-grid;place-items:center;width:var(--cos-size);height:var(--cos-size);flex:none;line-height:1;vertical-align:middle;isolation:isolate}
+.cos-art{color:var(--cos-tone);background:radial-gradient(ellipse at 50% 72%,color-mix(in srgb,var(--cos-tone) 24%,#111),#070f1a 73%);clip-path:polygon(0 18%,18% 0,88% 0,100% 12%,100% 82%,82% 100%,12% 100%,0 88%);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--cos-tone) 50%,transparent)}
+.cos-art:before,.cos-pilot[data-frame=true]:before{content:"";position:absolute;inset:4px;pointer-events:none;border:1px dashed color-mix(in srgb,var(--cos-tone) 72%,transparent);opacity:.61;clip-path:polygon(0 0,42% 0,42% 26%,100% 26%,100% 100%,58% 100%,58% 74%,0 74%)}
+.cos-art:after,.cos-pilot[data-frame=true]:after{content:"";position:absolute;inset:12% 0;background:linear-gradient(transparent,var(--cos-tone),transparent);opacity:0;pointer-events:none}
+.cos-art>span,.cos-art>b{z-index:1;font-size:calc(var(--cos-size)*.55);text-shadow:0 0 12px var(--cos-tone);font-family:'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif}
+.cos-art img{position:relative;z-index:1;max-width:100%;object-fit:contain;image-rendering:auto}.cos-art[data-kind=emote] img{image-rendering:pixelated}
+.cos-art[data-kind=frame]{border:2px solid var(--cos-tone);box-shadow:inset 0 0 16px var(--cos-tone)}
+.cos-pilot[data-frame=true]{outline:2px solid var(--cos-tone);outline-offset:2px;box-shadow:0 0 15px color-mix(in srgb,var(--cos-tone) 55%,transparent);background:#101826}
+.cos-pilot:after,.cos-pilot:before{z-index:3}.cos-pilot>img,.mc-net-identity .cos-pilot>img,.mc-net-identity .cos-pilot .cos-art>img{width:100%;height:100%;border:0;object-fit:cover}
+.cos-art[data-motion=pulse]>:is(span,b,img){animation:cos-pulse .95s ease-in-out 3}.cos-art[data-motion=shake]>:is(span,b,img){animation:cos-shake .72s ease-in-out 3}.cos-art[data-motion=drift]>:is(span,b,img){animation:cos-drift .99s ease-in-out 3}.cos-art[data-motion=orbit]>:is(span,b,img){animation:cos-orbit 1.1s ease-in-out 3}.cos-art[data-motion=flare]>:is(span,b,img){animation:cos-flare .75s ease-out 3}.cos-art[data-motion]:after,.cos-pilot[data-motion]:after{animation:cos-sweep 1.1s ease-out 3}
+@keyframes cos-pulse{50%{transform:scale(1.28);filter:brightness(1.4)}}@keyframes cos-shake{27%{transform:translateX(-15%) rotate(-9deg)}65%{transform:translateX(12%) rotate(8deg)}}@keyframes cos-drift{50%{transform:translateY(-21%) rotate(-8deg)}}@keyframes cos-orbit{25%{transform:translate(-14%,-13%) rotate(-9deg)}75%{transform:translate(14%,6%) rotate(9deg)}}@keyframes cos-flare{35%{transform:scale(1.23) rotate(-10deg);filter:brightness(1.55)}}@keyframes cos-sweep{0%{transform:translateY(-75%);opacity:0}50%{opacity:.34}100%{transform:translateY(85%);opacity:0}}
+@media(prefers-reduced-motion:reduce){.cos-art *,.cos-art:after,.cos-pilot:after{animation:none!important}}
+
+/* A focused reveal for the illustrated emote, layered over its existing pose motion. */
+.cos-art[data-kind="emote"][data-motion]::after {
+  content: ""; position: absolute; inset: 0; z-index: 0; border-radius: 50%; background: none;
+  box-shadow: inset 0 0 16px color-mix(in srgb, var(--cos-tone) 42%, transparent);
+  outline: 1px solid color-mix(in srgb, var(--cos-tone) 48%, transparent);
+  pointer-events: none; opacity: 0;
+  animation: cos-signal-reveal 580ms cubic-bezier(.16,.84,.23,1) both;
+}
+@keyframes cos-signal-reveal { 0% { opacity: 0; transform: scale(.56); } 26% { opacity: .85; } 100% { opacity: 0; transform: scale(1.32); } }
+@media (prefers-reduced-motion: reduce) { .cos-art[data-kind="emote"][data-motion]::after { animation: none; } }

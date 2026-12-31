@@ -1,3 +1,4 @@
+import { CosmeticsScreen } from "./cosmetics";
 import { useState } from "react";
 import { Frame, Panel, PixelButton, RobotSprite } from "@/components/pixel";
 import { ITEMS } from "@/game/config";
@@ -9,6 +10,7 @@ import './shop-evolution.css';
 
 export function ShopScreen({ onBack }: { onBack: () => void }) {
   const g = useGame();
+  const [cosmetics,setCosmetics]=useState(false);
   const [unlocked, setUnlocked] = useState<string | null>(null);
   const [msg, setMsg] = useState("");
   const [quantity,setQuantity]=useState(1);
@@ -25,11 +27,14 @@ export function ShopScreen({ onBack }: { onBack: () => void }) {
     if(result.robotId)setUnlocked(result.robotId);
   }
 
+  if(cosmetics)return <CosmeticsScreen onBack={()=>setCosmetics(false)}/>;
+
   return (
     <div className="mc-shop-evolved" style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column" }}>
       <TopBar title="LOJA MECHA" gold={g.gold} onBack={onBack} />
       <div className="mk-scroll" style={{ flex: 1, padding: 8 }}>
         <header className="mc-shop-booth"><div><small>BAZAR DE ÓRBITA / MERCADOR DE CHASSIS</small><h2>ESCOLHA SEU<br/><em>PRÓXIMO IMPULSO.</em></h2><p>“Nada de duplicatas no meu balcão. Cada cápsula traz um chassi que você ainda não tem.”</p><span>{g.cityLife.purchases} ITENS COMPRADOS · {lockedRobotIds().length} CHASSIS A DESCOBRIR</span></div><img src="/city-sprites/289.png" alt="Mercador robótico"/></header>
+        <button className="cos-shop-link" onClick={()=>setCosmetics(true)}>✦ ARSENAL DE IDENTIDADE <small>EMOTES · RETRATOS · MOLDURAS ↗</small></button>
         <nav className="mc-shop-tabs">{[['all','TUDO'],['repair','REPAROS'],['boost','SUPORTE'],['recruit','CHASSIS']].map(([id,label])=><button key={id} aria-pressed={category===id} onClick={()=>setCategory(id)}>{label}</button>)}</nav>
         <div className="mc-shop-search"><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Buscar no balcão…" aria-label="Buscar item"/><button aria-pressed={affordable} onClick={()=>setAffordable(!affordable)}>CABE NO SALDO</button></div>
         <div className="mc-supply-toolbar"><div><small>BANCADA DE SUPRIMENTOS</small><strong>Prepare. Repare. Recrute.</strong><p>Saldo {g.gold} ouro · compras sem gasto de turno.</p></div><div aria-label="Quantidade de suprimentos">{[1,5].map(n=><button key={n} aria-pressed={quantity===n} onClick={()=>setQuantity(n)}>×{n}</button>)}</div></div>

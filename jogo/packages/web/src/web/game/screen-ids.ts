@@ -22,5 +22,8 @@ export type Screen =
   | "museum"
   | "portal"
   | "pantheon"
+  | "nexus"
+  | "guild"
+  | "social"
   | "online"
   | "story";

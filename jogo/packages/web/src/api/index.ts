@@ -2,6 +2,10 @@ import type { RouterClient } from "@orpc/server";
 import { createApp } from "./__core/app";
 import { ping } from "./routes/ping";
 import { online } from "./routes/online";
+import { guild } from "./routes/guild";
+import { social } from "./routes/social";
+import { pixWebhook } from "./cosmetics/mercadopago";
+import { cosmetics } from "./routes/cosmetics";
 import { auth } from "./auth";
 
 // API features are oRPC procedures, one file per feature in ./routes/,
@@ -13,6 +17,9 @@ import { auth } from "./auth";
 export const router = {
   ping,
   online,
+  guild,
+  social,
+  cosmetics,
 };
 
 export type AppRouter = typeof router;
@@ -20,6 +27,7 @@ export type AppRouter = typeof router;
 export type AppRouterClient = RouterClient<AppRouter>;
 
 const app = createApp(router);
+app.post("/api/webhooks/mercadopago", c => pixWebhook(c.req.raw));
 app.on(["GET", "POST"], "/api/auth/*", c => auth.handler(c.req.raw));
 // Rare plain-HTTP endpoints (webhooks, streaming, the Better Auth handler)
 // register here with full paths, e.g. app.post("/api/webhooks/example", ...)

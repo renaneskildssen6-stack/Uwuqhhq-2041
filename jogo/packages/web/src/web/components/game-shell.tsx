@@ -1,19 +1,24 @@
+import { GameAudio } from "./game-audio";
+import { useAudioScene } from "@/game/audio";
 import { lazy, Suspense, useEffect, useState } from "react";
+import { IntroCutscene } from "@/components/intro-cutscene";
 import { GateProvider, useGate } from "@/components/gate";
 import { LoadingScreen, StudioSplash } from "@/components/entry-experience";
 import { ScreenBoundary } from "@/components/screen-boundary";
 import { type Screen } from "@/screens/menu";
 import { getState, useGame } from "@/game/save";
 import { startTutorial } from "@/game/tutorial";
-import { UNLOCK_LEVEL, systemUnlocked } from "@/game/progression";
+import { systemUnlocked } from "@/game/progression";
 import "@/screens/pantheon.css";
 import "./city-evolution.css";
 import "@/screens/tutorial.css";
 import "./title-screen.css";
+import "./cinematic.css";
 
 // Game systems are split by screen: the title/download path does not pull the
 // battle, roster, city and tournament modules into its first JavaScript chunk.
 const PantheonScreen = lazy(() => import("@/screens/pantheon").then(m => ({ default: m.PantheonScreen })));
+const GachaScreen = lazy(() => import("@/screens/gacha").then(m => ({ default: m.GachaScreen })));
 const StoryScreen = lazy(() => import("@/screens/story").then(m => ({ default: m.StoryScreen })));
 const ObservatoryScreen = lazy(() => import("@/screens/city-observatory").then(m => ({ default: m.ObservatoryScreen })));
 const AcademyScreen = lazy(() => import("@/screens/city-academy").then(m => ({ default: m.AcademyScreen })));
@@ -35,9 +40,12 @@ const MineScreen = lazy(() => import("@/screens/mine").then(m => ({ default: m.M
 const PetsScreen = lazy(() => import("@/screens/pets").then(m => ({ default: m.PetsScreen })));
 const RankedScreen = lazy(() => import("@/screens/ranked").then(m => ({ default: m.RankedScreen })));
 const RosterScreen = lazy(() => import("@/screens/roster").then(m => ({ default: m.RosterScreen })));
+const CosmeticsScreen = lazy(() => import("@/screens/cosmetics").then(m => ({ default: m.CosmeticsScreen })));
 const ShopScreen = lazy(() => import("@/screens/shop").then(m => ({ default: m.ShopScreen })));
 const TournamentsScreen = lazy(() => import("@/screens/tournaments").then(m => ({ default: m.TournamentsScreen })));
 const TutorialScreen = lazy(() => import("@/screens/tutorial").then(m => ({ default: m.TutorialScreen })));
+const GuildScreen = lazy(() => import("@/screens/guild").then(m => ({ default: m.GuildScreen })));
+const SocialScreen = lazy(() => import("@/screens/social").then(m => ({ default: m.SocialScreen })));
 const OnlineScreen = lazy(() => import("@/screens/online").then(m => ({ default: m.OnlineScreen })));
 
 function ScreenLoading() {
@@ -80,6 +88,8 @@ export function GameShell() {
           {ready && !studioDone && <StudioSplash onDone={() => setStudioDone(true)} />}
           {ready && studioDone && !loaded && <LoadingScreen onDone={() => setLoaded(true)} />}
         </GateProvider>
+        <GameAudio visible={ready&&loaded} />
+        <i className="mc-film-vignette" aria-hidden /><i className="mc-film" aria-hidden />
       </div>
     </div>
   );
@@ -87,13 +97,17 @@ export function GameShell() {
 
 function GameContent() {
   const [screen, setScreen] = useState<Screen>("menu");
-  const [entry, setEntry] = useState<"title" | "tutorial" | "home" | "city" | "online">("title");
+  const [socialChannel, setSocialChannel] = useState<"global" | "guild">("global");
+  const [returned] = useState(() => {const value = new URLSearchParams(location.search).get("cosmeticos");return value==="retorno"||value==="cancelado"?value:undefined;});
+  const [entry, setEntry] = useState<"title" | "intro" | "tutorial" | "home" | "city" | "online" | "cosmetics">(() => returned?"cosmetics":(import.meta.env.DEV && (new URLSearchParams(location.search).get("entry") as "home" | "city" | null)) || "title");
+  const leaveCosmetics=()=>{const url=new URL(location.href);url.searchParams.delete("cosmeticos");if(url.href!==location.href)history.replaceState(history.state,"",url.href);setEntry("title");};
   const [practice, setPractice] = useState(false);
   const g = useGame();
   const { transition } = useGate();
+  useAudioScene(entry==="intro"?null:entry==="cosmetics"?"showroom":screen==="social"?"network":screen!=="menu"?screen:entry,entry==="intro"?100:1);
   const close = () => transition(() => setScreen("menu"));
-  const enter = (id: Screen) => { if (systemUnlocked(getState(), id)) setScreen(id); };
-  const immersive = ["observatory", "academy", "contracts", "power", "museum", "portal", "modes", "ranked", "tournaments", "online", "pantheon", "story"].includes(screen);
+  const enter = (id: Screen) => { if (systemUnlocked(getState(), id)) { if (id === "social") setSocialChannel("global"); setScreen(id); } };
+  const immersive = ["observatory", "academy", "contracts", "power", "museum", "portal", "modes", "ranked", "tournaments", "online", "guild", "social", "pantheon", "nexus", "story"].includes(screen);
 
   const beginTutorial = () => {
     const replay = g.tutorial.completed;
@@ -101,7 +115,8 @@ function GameContent() {
     if (!replay) startTutorial();
     setEntry("tutorial");
   };
-  const play = () => g.tutorial.completed && g.robots.length ? setEntry("home") : beginTutorial();
+  const afterIntro = () => { const s = getState(); if (s.tutorial.completed && s.robots.length) setEntry("home"); else beginTutorial(); };
+  const play = () => setEntry("intro");
   const saveNote = g.robots.length
     ? `${g.robots.length} robôs · Piloto nível ${g.playerLevel} · progresso preservado`
     : "Sua jornada começa sem ouro, itens ou robôs. Aurorion espera por você no tutorial.";
@@ -153,10 +168,13 @@ function GameContent() {
           <span>EXTRAS</span>
           <a href="/assets">SPRITES & ASSETS <b aria-hidden="true">↗</b></a>
           <a href="/galeria">GALERIA <b aria-hidden="true">↗</b></a>
+          <button className="mc-title-cosmetics" onClick={()=>setEntry("cosmetics")} aria-label="Abrir Arsenal de Identidade">ARSENAL <b aria-hidden="true">↗</b></button>
         </nav>
       </section>
     </main>
   );
+  if(entry==="cosmetics")return <Suspense fallback={<ScreenLoading/>}><ScreenBoundary onExit={leaveCosmetics}><CosmeticsScreen onBack={leaveCosmetics} returned={new URLSearchParams(location.search).has("cosmeticos")?returned:undefined}/></ScreenBoundary></Suspense>;
+  if (entry === "intro") return <IntroCutscene onDone={afterIntro} />;
   if (entry === "online") return (
     <Suspense fallback={<ScreenLoading />}>
       <ScreenBoundary exitLabel="VOLTAR AO TÍTULO" onExit={() => setEntry("title")}>
@@ -177,10 +195,9 @@ function GameContent() {
       <>
         <ScreenBoundary exitLabel="VOLTAR AO TÍTULO" onExit={() => setEntry("title")}>
           {entry === "home"
-            ? <HomeLab onEnter={enter} onExit={() => transition(() => setEntry("city"))} enabled={screen === "menu"} />
-            : <HubCity onEnter={enter} enabled={screen === "menu"} />}
+            ? <HomeLab onExit={() => transition(() => setEntry("city"))} enabled={screen === "menu"} />
+            : <HubCity onEnter={enter} enabled={screen === "menu"} onHome={() => transition(() => setEntry("home"))} />}
         </ScreenBoundary>
-        {entry === "city" && screen === "menu" && <button className="mc-city-home-return" onClick={() => transition(() => setEntry("home"))} aria-label="Voltar para casa-laboratório">⌂ CASA · FORJA</button>}
 
         {screen !== "menu" && systemUnlocked(g, screen) && (
           <div
@@ -195,6 +212,8 @@ function GameContent() {
             }}
           >
             <div
+              key={screen}
+              className="mc-cine-screen"
               style={{
                 position: "relative",
                 width: "100%",
@@ -226,14 +245,16 @@ function GameContent() {
                 {screen === "power" && <PowerScreen onBack={close} />}
                 {screen === "museum" && <MuseumScreen onBack={close} />}
                 {screen === "portal" && <PortalScreen onBack={close} />}
+                {screen === "guild" && <GuildScreen onBack={close} onChat={() => {setSocialChannel("guild");setScreen("social");}} />}
+                {screen === "social" && <SocialScreen onBack={close} initial={socialChannel} />}
                 {screen === "online" && <OnlineScreen backLabel="CIDADE" onBack={close} />}
                 {screen === "pantheon" && <PantheonScreen onBack={close} />}
+                {screen === "nexus" && <GachaScreen onBack={close} />}
                 {screen === "story" && <StoryScreen onBack={close} />}
               </ScreenBoundary>
             </div>
           </div>
         )}
-        {screen === "menu" && entry === "city" && <button className="mc-pantheon-trigger" data-testid="pantheon-button" disabled={!systemUnlocked(g, "pantheon")} onClick={() => enter("pantheon")} aria-label="Abrir Panteão"><span className="pt-sheet" style={{ width: 30, height: 30, backgroundImage: "url(/mythic/emblem.webp)" }} />{systemUnlocked(g, "pantheon") ? "PANTEÃO" : `PANTEÃO · NV ${UNLOCK_LEVEL.pantheon}`}</button>}
       </>
     </Suspense>
   );

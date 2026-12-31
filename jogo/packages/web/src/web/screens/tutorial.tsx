@@ -1,3 +1,4 @@
+import { useAudioScene } from "@/game/audio";
 import { useMemo, useState } from "react";
 import { BattleScreen } from "./battle";
 import { RobotSprite } from "@/components/pixel";
@@ -12,6 +13,7 @@ export function TutorialScreen({ practice, onExit }: { practice: boolean; onExit
   const g = useGame();
   const [chapter, setChapter] = useState(() => practice ? 0 : Math.min(4, g.tutorial.chapter));
   const [view, setView] = useState<"story" | "fight" | "win" | "lose" | "done">("story");
+  useAudioScene("tutorial-result",12,view!=="story"&&view!=="fight");
   const [attempt, setAttempt] = useState(0);
   const [dialoguePage, setDialoguePage] = useState(0);
   const [practiceItems, setPracticeItems] = useState<Record<string, number>>({ repair_kit: 1 });

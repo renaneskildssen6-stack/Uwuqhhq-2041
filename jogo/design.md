@@ -88,3 +88,22 @@ List each page/screen, its route file, and what it shows. Example:
 - **API**: typed oRPC client (`lib/api.ts` in each package) → the backend in `@template/web`. Query/mutation hooks live in `queries/` (one file per feature); pages/screens call them with `@tanstack/react-query`.
 - **State/sync**: TanStack Query with optimistic updates for instant-feel interactions.
 - **Auth / payments / uploads**: see `skills/app/references/` when those features are needed.
+
+## MECHA CHAMPIONS — Rede social e clãs
+
+Dois terminais na central de sistemas: **Guilda** (âmbar, comando tático) e **Rede Social** (ciano, comunicações). Mantêm PressStart nos títulos, Silkscreen nas ações e fundos de alto contraste. Usam emblemas e retratos existentes; sem nova mídia. A guilda separa quartel, guerra, chefe e arena; a rede separa canais, PV e perfis. Interface em coluna no celular, com estados claros de espera, erro e conexão.
+
+## MECHA CHAMPIONS — Base Aurora e expedição Véspera
+A casa de spawn vira um posto privado com consoles físicos e atalhos locais: Comando, Hangar Orbital, Pesquisa e Arquivo de Véspera. Não hospeda loja, mina, forja, hangar de robôs ou outros sistemas públicos. Tipografia pixel no HUD, texto corrido monoespaçado, âmbar e ciano na base. Véspera tem carta topográfica desenhada para o jogo, mar de sal negro, vales minerais, rotas visíveis e marcadores interativos; verde mineral e laranja vulcânico destacam informação de missão. Lançamento, progresso planetário, melhorias e descobertas são locais, no save existente. Pesquisa e decoração anteriores são preservadas.
+
+## Aurora — Fronteira Galáctica
+Aprofundamento da Base Aurora: cenário doméstico com planos de luz e perspectiva; hangar com nave facetada em CSS 3D, plano de pouso e paralaxe limitada; consoles com base carvão, montantes de bronze e telemetria ciano. O painel de fronteira divide mapa e logística (mundos, superfície de Véspera preservada, pesquisa e bolsa regional). Composição compacta no celular, animações desligáveis por preferência do sistema. Economia PvE local, com créditos próprios, estoque e pressão por mercado, variação diária simulada e contratos UTC. Expedições em grades com terreno, custo e risco e operações de retorno; sem alterar o PvP ou a cidade.
+
+## Arsenal de Identidade
+Vitrine de cosméticos dentro do Bazar e por retorno do checkout. Placas oblíquas, carvão, ciano e dourado de comércio; tipografia pixel nos rótulos e mono legível em descrições. Reações desenhadas com glifos em placas temáticas, retratos e molduras com cores próprias, demonstração no balcão, acesso rápido na batalha. Ouro separado de compras únicas em reais. Controle global de áudio independente, navegação com faixas por cena e silêncio durante vídeo.
+
+## Pix no Arsenal
+Checkout de compra única em reais no diálogo da coleção. QR com contraste alto, Pix Copia e Cola, valor em destaque, contagem de validade e estados de espera, confirmação e encerramento. Sandbox destacado em âmbar e nunca usa credencial de produção. Compras confirmadas sincronizam a coleção da conta.
+
+## Reações e combate — direção de arte IA
+Os 12 clássicos são a referência: bustos chibi, contornos escuros, metal facetado e visores vivos. As novas folhas por esquadrão mantêm códigos de cor; a versão final recorta apenas as reações e mantém os IDs atuais. Nove acentos de batalha ficam ancorados no lutador, sobre os efeitos preexistentes, com escala e opacidade controladas e sem novas piscadas de tela; seguem o modo de movimento reduzido. O Pix retorna no diálogo existente, com um atalho para retomar pedidos e uma identificação explícita para o modo de teste.
